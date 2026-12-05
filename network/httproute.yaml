@@ -9,7 +9,7 @@ spec:
       sectionName: http
 
   hostnames:
-    - argocd.kl.a-lp.com
+    - argocd.a-lp.com
 
   rules:
     - matches:
