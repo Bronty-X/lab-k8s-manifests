@@ -1,0 +1,137 @@
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: minecraft
+---
+# StatefulSetのネットワーク識別用
+apiVersion: v1
+kind: Service
+metadata:
+  name: minecraft-headless
+  namespace: minecraft
+spec:
+  clusterIP: None
+  selector:
+    app: minecraft
+  ports:
+    - name: minecraft
+      port: 25565
+      targetPort: 25565
+      protocol: TCP
+---
+# Tailscale経由で公開するService
+apiVersion: v1
+kind: Service
+metadata:
+  name: minecraft
+  namespace: minecraft
+  annotations:
+    tailscale.com/expose: "true"
+    tailscale.com/hostname: minecraft
+spec:
+  type: ClusterIP
+  selector:
+    app: minecraft
+  ports:
+    - name: minecraft
+      port: 25565
+      targetPort: 25565
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: minecraft
+  namespace: minecraft
+spec:
+  serviceName: minecraft-headless
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: minecraft
+
+  template:
+    metadata:
+      labels:
+        app: minecraft
+
+    spec:
+      terminationGracePeriodSeconds: 120
+
+      containers:
+        - name: minecraft
+          image: itzg/minecraft-server:java21
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - name: minecraft
+              containerPort: 25565
+              protocol: TCP
+
+          env:
+            - name: EULA
+              value: "TRUE"
+
+            - name: TYPE
+              value: "FABRIC"
+
+            # Minecraftのバージョン
+            - name: VERSION
+              value: "1.21.1"
+
+            - name: MEMORY
+              value: "2G"
+
+            - name: TZ
+              value: "Asia/Tokyo"
+
+            - name: MOTD
+              value: "K3s Minecraft Server"
+
+            - name: ONLINE_MODE
+              value: "true"
+
+            - name: ENABLE_RCON
+              value: "false"
+
+            # Fabric APIを自動導入
+            - name: MODRINTH_PROJECTS
+              value: "fabric-api"
+
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "2500Mi"
+            limits:
+              cpu: "2"
+              memory: "3Gi"
+
+          startupProbe:
+            tcpSocket:
+              port: 25565
+            periodSeconds: 10
+            failureThreshold: 60
+
+          readinessProbe:
+            tcpSocket:
+              port: 25565
+            periodSeconds: 10
+
+          volumeMounts:
+            - name: data
+              mountPath: /data
+
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+
+        storageClassName: local-path
+
+        resources:
+          requests:
+            storage: 20Gi
