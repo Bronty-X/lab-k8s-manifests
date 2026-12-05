@@ -20,7 +20,7 @@ spec:
 
           ingress:
             - hostname: "*.kl.a-lp.com"
-              service: http://ingress-nginx-controller.nginx-ingress.svc.cluster.local:80
+              service: http://envoy-argocd-argocd-gateway-b1d0562e.envoy-gateway-system.svc.cluster.local:80
 
         replicaCount: 2
 
